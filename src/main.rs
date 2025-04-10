@@ -1,11 +1,12 @@
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
+use bevy_inspector_egui::quick::WorldInspectorPlugin;
 use bevy_panorbit_camera::{PanOrbitCamera, PanOrbitCameraPlugin};
+use bevy_skein::SkeinPlugin;
 use bevy_tweening::{Animator, Tween, TweenCompleted, TweeningPlugin};
 use rotate_plane::RotatePlane;
 use std::collections::{HashMap, VecDeque};
-use bevy_inspector_egui::quick::WorldInspectorPlugin;
 
 mod rotate_plane;
 
@@ -21,7 +22,13 @@ fn main() {
             }),
             ..default()
         }))
-        .add_plugins((PanOrbitCameraPlugin, TweeningPlugin, WorldInspectorPlugin::new(), MeshPickingPlugin))
+        .add_plugins((
+            PanOrbitCameraPlugin,
+            TweeningPlugin,
+            WorldInspectorPlugin::new(),
+            MeshPickingPlugin,
+            SkeinPlugin::default(),
+        ))
         .add_systems(Startup, (spawn_camera, load_gltf))
         .add_systems(
             Update,
@@ -29,11 +36,14 @@ fn main() {
         )
         .add_systems(
             Update,
-            (check_moving, keyboard, animation_complete, analyize_cube)
+            (check_moving, keyboard, animation_complete)
                 .chain()
                 .run_if(in_state(AppState::Running)),
         )
-        .add_systems(OnEnter(AppState::Running), setup_cube)
+        .add_systems(
+            OnEnter(AppState::Running),
+            (setup_cube, analyize_cube).chain(),
+        )
         .insert_state(AppState::default())
         .insert_resource(AppData {
             moving_cubes: false,
@@ -80,27 +90,17 @@ fn spawn_gltf_objects(
     next_state.set(AppState::Running);
 }
 
-fn analyize_cube(
-    query: Query<(Entity, &RubikCube)>,
-    mut done: Local<bool>,
-    mut commands: Commands,
-) {
-    if !*done {
-        let mut cube_map: HashMap<u8, u8> = HashMap::new();
-        for (entity, cube) in query.iter() {
-            let entry = cube_map.entry(cube.cube).or_insert(0);
-            *entry += 1;
-            commands.entity(entity).observe(cube_click);
-        }
-        println!("{:?}", cube_map);
-        *done = true;
+fn analyize_cube(query: Query<(Entity, &RubikCube)>, mut commands: Commands) {
+    let mut cube_map: HashMap<u8, u8> = HashMap::new();
+    for (entity, cube) in query.iter() {
+        let entry = cube_map.entry(cube.cube).or_insert(0);
+        *entry += 1;
+        commands.entity(entity).observe(cube_click);
     }
+    println!("{:?}", cube_map);
 }
 
-fn cube_click(
-    click: Trigger<Pointer<Click>>,
-    cubes: Query<&RubikCube>,
-) {
+fn cube_click(click: Trigger<Pointer<Click>>, cubes: Query<&RubikCube>) {
     match cubes.get(click.entity()) {
         Ok(cube) => {
             println!("cube clicked {:?}", cube);
@@ -114,7 +114,12 @@ fn cube_click(
 fn setup_cube(
     mut commands: Commands,
     materials: Res<Assets<StandardMaterial>>,
-    query: Query<(Entity, &mut Transform, &Name, Option<&MeshMaterial3d<StandardMaterial>>)>,
+    query: Query<(
+        Entity,
+        &mut Transform,
+        &Name,
+        Option<&MeshMaterial3d<StandardMaterial>>,
+    )>,
 ) {
     for (entity, _trans, name, material) in query.iter() {
         if name.starts_with("Cube.") {
@@ -129,7 +134,11 @@ fn setup_cube(
                         let cube_numbers = split_again.next().unwrap();
                         let cube = cube_numbers.parse::<u8>().unwrap();
                         let sub = split_again.next().unwrap().parse::<u8>().unwrap();
-                        let color = RubikCube { cube, sub: Some(sub), color: Some(material.base_color) };
+                        let color = RubikCube {
+                            cube,
+                            sub: Some(sub),
+                            color: Some(material.base_color),
+                        };
                         commands.entity(entity).insert(color);
                     }
                     None => {
@@ -139,7 +148,11 @@ fn setup_cube(
             } else {
                 // Cube.026
                 let cube = after_cube.parse::<u8>().unwrap();
-                commands.entity(entity).insert(RubikCube { cube, sub: None, color: None });
+                commands.entity(entity).insert(RubikCube {
+                    cube,
+                    sub: None,
+                    color: None,
+                });
             }
         }
     }
@@ -252,7 +265,8 @@ fn keyboard(
         if let Some((axis, Some(cubes))) = rotate_cubes {
             let mut i = 0;
             for cube in cubes {
-                if let Some((_, trans, _)) = query.iter_mut().find(|(entity, _, _)| entity == cube) {
+                if let Some((_, trans, _)) = query.iter_mut().find(|(entity, _, _)| entity == cube)
+                {
                     let rotate = Tween::new(
                         EaseFunction::Linear,
                         std::time::Duration::from_millis(200),
@@ -359,7 +373,6 @@ fn spawn_main_axis(
                     ..default()
                 },
                 NotShadowCaster,
-                BoneAxis,
             ))
             .insert(Name::from("z-axis"));
     });
