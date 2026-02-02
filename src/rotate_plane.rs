@@ -1,4 +1,4 @@
-use bevy_tweening::{Lens, Targetable};
+use bevy_tweening::Lens;
 use bevy::prelude::*;
 
 #[derive(Debug, Copy, Clone, PartialEq)]
@@ -14,7 +14,7 @@ pub struct RotatePlane {
 }
 
 impl Lens<Transform> for RotatePlane {
-    fn lerp(&mut self, target: &mut dyn Targetable<Transform>, ratio: f32) {
+    fn lerp(&mut self, mut target: Mut<Transform>, ratio: f32) {
         let angle = (self.end - self.start).mul_add(ratio, self.start);
         let rotation = Quat::from_axis_angle(self.axis, angle);
         let point = Vec3::default();

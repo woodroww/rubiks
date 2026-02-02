@@ -1,9 +1,12 @@
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
-use bevy_inspector_egui::quick::WorldInspectorPlugin;
+use bevy_inspector_egui::{bevy_egui::EguiPlugin, quick::WorldInspectorPlugin};
 use bevy_panorbit_camera::{PanOrbitCamera, PanOrbitCameraPlugin};
-use bevy_tweening::{Animator, Tween, TweenCompleted, TweeningPlugin};
+use bevy_tweening::{TweenAnim, Tween, AnimCompletedEvent, TweeningPlugin};
+// new old
+// TweenAnim Animator
+// AnimCompletedEvent TweenComplete
 use rotate_plane::RotatePlane;
 use std::collections::{HashMap, VecDeque};
 
@@ -13,7 +16,7 @@ fn main() {
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
-                resolution: WindowResolution::new(600.0, 600.0),
+                resolution: WindowResolution::new(600, 600),
                 title: "Cube this".to_string(),
                 resizable: true,
                 position: WindowPosition::At(IVec2::new(200, 200)),
@@ -24,6 +27,7 @@ fn main() {
         .add_plugins((
             PanOrbitCameraPlugin,
             TweeningPlugin,
+            EguiPlugin::default(),
             WorldInspectorPlugin::new(),
             MeshPickingPlugin,
         ))
@@ -98,8 +102,8 @@ fn analyize_cube(query: Query<(Entity, &RubikCube)>, mut commands: Commands) {
     println!("{:?}", cube_map);
 }
 
-fn cube_click(click: Trigger<Pointer<Click>>, cubes: Query<&RubikCube>) {
-    match cubes.get(click.entity()) {
+fn cube_click(click: On<Pointer<Click>>, cubes: Query<&RubikCube>) {
+    match cubes.get(click.entity) {
         Ok(cube) => {
             println!("cube clicked {:?}", cube);
         }
@@ -131,16 +135,19 @@ fn setup_cube(
                         let mut split_again = after_cube.split(".");
                         let cube_numbers = split_again.next().unwrap();
                         let cube = cube_numbers.parse::<u8>().unwrap();
-                        let sub = split_again.next().unwrap().parse::<u8>().unwrap();
-                        let color = RubikCube {
-                            cube,
-                            sub: Some(sub),
-                            color: Some(material.base_color),
-                        };
-                        commands.entity(entity).insert(color);
+                        let part_three = split_again.next().unwrap();
+                        if !["Material", "Yellow", "Red", "Orange", "Blue", "White", "Green"].contains(&part_three) {
+                            let sub = part_three.parse::<u8>().unwrap();
+                            let color = RubikCube {
+                                cube,
+                                sub: Some(sub),
+                                color: Some(material.base_color),
+                            };
+                            commands.entity(entity).insert(color);
+                        }
                     }
                     None => {
-                        println!("no material");
+                        warn!("no material");
                     }
                 }
             } else {
@@ -164,7 +171,7 @@ struct AppData {
 
 fn check_moving(
     mut app_data: ResMut<AppData>,
-    query: Query<Entity, (With<RubikCube>, With<Animator<Transform>>)>,
+    query: Query<Entity, (With<RubikCube>, With<TweenAnim>)>,
 ) {
     app_data.moving_cubes = query.iter().len() > 0;
 }
@@ -257,7 +264,7 @@ fn keyboard(
         };
 
         if let Some((axis, Some(cubes))) = rotate_cubes {
-            let mut i = 0;
+            //let mut i = 0;
             for cube in cubes {
                 if let Some((_, trans, _)) = query.iter_mut().find(|(entity, _, _)| entity == cube)
                 {
@@ -271,19 +278,19 @@ fn keyboard(
                             org: *trans,
                         },
                     )
-                    .with_completed_event(i);
-                    i += 1;
-                    commands.entity(*cube).insert(Animator::new(rotate));
+                    .with_cycle_completed_event(true);
+                    //i += 1;
+                    commands.entity(*cube).insert(TweenAnim::new(rotate));
                 }
             }
         }
     }
 }
 
-fn animation_complete(mut reader: EventReader<TweenCompleted>, mut commands: Commands) {
+fn animation_complete(mut reader: MessageReader<AnimCompletedEvent>, mut commands: Commands) {
     for ev in reader.read() {
         //println!("animation_complete {}", ev.user_data);
-        commands.entity(ev.entity).remove::<Animator<Transform>>();
+        commands.entity(ev.anim_entity).remove::<TweenAnim>();
     }
 }
 
