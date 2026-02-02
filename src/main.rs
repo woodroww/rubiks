@@ -38,7 +38,7 @@ fn main() {
         )
         .add_systems(
             Update,
-            (check_moving, keyboard, animation_complete)
+            (keyboard, animation_complete, check_moving)
                 .chain()
                 .run_if(in_state(AppState::Running)),
         )
@@ -99,16 +99,16 @@ fn analyize_cube(query: Query<(Entity, &RubikCube)>, mut commands: Commands) {
         *entry += 1;
         commands.entity(entity).observe(cube_click);
     }
-    println!("{:?}", cube_map);
+    info!("cube_map {:?}", cube_map);
 }
 
 fn cube_click(click: On<Pointer<Click>>, cubes: Query<&RubikCube>) {
     match cubes.get(click.entity) {
         Ok(cube) => {
-            println!("cube clicked {:?}", cube);
+            info!("cube clicked {:?}", cube);
         }
         Err(_) => {
-            println!("errororororororo");
+            warn!("cube_click error");
         }
     }
 }
@@ -173,7 +173,7 @@ fn check_moving(
     mut app_data: ResMut<AppData>,
     query: Query<Entity, (With<RubikCube>, With<TweenAnim>)>,
 ) {
-    app_data.moving_cubes = query.iter().len() > 0;
+    app_data.moving_cubes = query.iter().len() > 0
 }
 
 fn keyboard(
@@ -183,11 +183,12 @@ fn keyboard(
     mut query: Query<(Entity, &mut Transform, &RubikCube)>,
 ) {
     app_data.key_buffer.extend(keys.get_just_released());
+    // cubes can't be moving when getting the plane locations
     if app_data.moving_cubes {
         return;
     }
+    // get plane locations
     if let Some(press) = app_data.key_buffer.pop_front() {
-        // cubes can't be moving when getting the plane locations
         let mut z_planes: HashMap<i32, Vec<Entity>> = HashMap::new();
         let mut y_planes: HashMap<i32, Vec<Entity>> = HashMap::new();
         let mut x_planes: HashMap<i32, Vec<Entity>> = HashMap::new();
@@ -289,7 +290,6 @@ fn keyboard(
 
 fn animation_complete(mut reader: MessageReader<AnimCompletedEvent>, mut commands: Commands) {
     for ev in reader.read() {
-        //println!("animation_complete {}", ev.user_data);
         commands.entity(ev.anim_entity).remove::<TweenAnim>();
     }
 }
@@ -306,6 +306,11 @@ fn spawn_camera(mut commands: Commands) {
             radius: Some(14.0),
             orbit_sensitivity: 0.5,
             ..default()
+        },
+        AmbientLight {
+            color: Color::WHITE,
+            brightness: 300.0,
+            affects_lightmapped_meshes: true,
         },
     ));
 }
