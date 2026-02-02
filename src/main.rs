@@ -3,7 +3,6 @@ use bevy::prelude::*;
 use bevy::window::WindowResolution;
 use bevy_inspector_egui::quick::WorldInspectorPlugin;
 use bevy_panorbit_camera::{PanOrbitCamera, PanOrbitCameraPlugin};
-use bevy_skein::SkeinPlugin;
 use bevy_tweening::{Animator, Tween, TweenCompleted, TweeningPlugin};
 use rotate_plane::RotatePlane;
 use std::collections::{HashMap, VecDeque};
@@ -27,7 +26,6 @@ fn main() {
             TweeningPlugin,
             WorldInspectorPlugin::new(),
             MeshPickingPlugin,
-            SkeinPlugin::default(),
         ))
         .add_systems(Startup, (spawn_camera, load_gltf))
         .add_systems(
@@ -168,11 +166,7 @@ fn check_moving(
     mut app_data: ResMut<AppData>,
     query: Query<Entity, (With<RubikCube>, With<Animator<Transform>>)>,
 ) {
-    if query.iter().len() > 0 {
-        app_data.moving_cubes = true;
-    } else {
-        app_data.moving_cubes = false;
-    }
+    app_data.moving_cubes = query.iter().len() > 0;
 }
 
 fn keyboard(
@@ -194,15 +188,15 @@ fn keyboard(
             if cube.sub.is_none() {
                 let entry = x_planes
                     .entry(transform.translation.x.round() as i32)
-                    .or_insert(vec![]);
+                    .or_default();
                 entry.push(entity);
                 let entry = y_planes
                     .entry(transform.translation.y.round() as i32)
-                    .or_insert(vec![]);
+                    .or_default();
                 entry.push(entity);
                 let entry = z_planes
                     .entry(transform.translation.z.round() as i32)
-                    .or_insert(vec![]);
+                    .or_default();
                 entry.push(entity);
             }
         }
@@ -273,7 +267,7 @@ fn keyboard(
                         RotatePlane {
                             axis,
                             start: 0.0,
-                            end: (90.0 as f32).to_radians(),
+                            end: 90.0_f32.to_radians(),
                             org: *trans,
                         },
                     )
